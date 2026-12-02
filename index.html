@@ -2,10 +2,74 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Football</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pixel Gridiron</title>
+  <meta name="description" content="Open packs of pixel-art football player cards and sign one player from each pack.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>Hello, world!</h1>
+  <header class="topbar">
+    <button id="nav-home" class="logo" type="button">PIXEL GRIDIRON</button>
+    <button id="nav-col" class="btn small" type="button">ROSTER <span id="col-count">0</span></button>
+  </header>
+
+  <main>
+    <section id="screen-home" class="screen active">
+      <h1 class="caption">Rip a pack.<br>Sign a player.</h1>
+      <div id="pack-stage" class="pack-stage"></div>
+      <p class="hint blink">TAP THE PACK</p>
+      <p class="sub" id="home-stats"></p>
+    </section>
+
+    <section id="screen-open" class="screen">
+      <h2 class="caption" id="open-caption">Tap to reveal</h2>
+      <div id="deal" class="deal"></div>
+      <div class="row"><button id="btn-reveal-all" class="btn" type="button">REVEAL ALL</button></div>
+    </section>
+
+    <section id="screen-signed" class="screen">
+      <h2 class="caption" id="signed-caption"></h2>
+      <div id="signed-stage" class="stage"></div>
+      <div class="row">
+        <button id="btn-again" class="btn" type="button">OPEN ANOTHER</button>
+        <button id="btn-to-col" class="btn alt" type="button">ROSTER</button>
+      </div>
+    </section>
+
+    <section id="screen-collection" class="screen">
+      <h2 class="caption">Your roster</h2>
+      <div class="row">
+        <label class="sort">SORT
+          <select id="sort">
+            <option value="new">NEWEST</option>
+            <option value="ovr">OVERALL</option>
+            <option value="pos">POSITION</option>
+          </select>
+        </label>
+      </div>
+      <div id="col-grid" class="col-grid"></div>
+      <p id="col-empty" class="sub">No players yet.<br><br>Open a pack!</p>
+    </section>
+  </main>
+
+  <div id="inspect" class="modal" hidden>
+    <div class="modal-inner">
+      <div id="inspect-stage" class="stage"></div>
+      <div id="inspect-info" class="info"></div>
+      <div class="row">
+        <button id="btn-pick" class="btn" type="button">SIGN PLAYER</button>
+        <button id="btn-release" class="btn danger" type="button">RELEASE</button>
+        <button id="btn-close" class="btn alt" type="button">BACK</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/players.js"></script>
+  <script src="js/pixelart.js"></script>
+  <script src="js/card3d.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
