@@ -127,6 +127,11 @@ const Players = (() => {
         eyeBlack: pos.side === 'D' ? r() < 0.8 : r() < 0.3,
         angry: pos.side === 'D' || r() < 0.2,
         grain: Math.floor(r() * 1e9),
+        // drawn last so saved seeds keep their names/stats
+        sceneRoll: r(),
+        bgRoll: r(),
+        flip: r() < 0.5,
+        sleeve: r() < 0.3,
       },
     };
   }

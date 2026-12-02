@@ -144,112 +144,6 @@ const PixelArt = (() => {
     textC(g, name, x + w / 2, ty, OUT, sx, 2);
   }
 
-  function sunburst(g, pal) {
-    const cx = WIN.x + WIN.w / 2, cy = WIN.y + 24;
-    const maxR = Math.hypot(WIN.w / 2, WIN.h);
-    for (let y = WIN.y; y < WIN.y + WIN.h; y++) {
-      for (let x = WIN.x; x < WIN.x + WIN.w; x++) {
-        const a = Math.atan2(y - cy, x - cx);
-        const ray = Math.floor(((a + Math.PI) / (Math.PI * 2)) * 16) % 2;
-        const d = Math.hypot(x - cx, y - cy) / maxR;
-        let c = ray ? pal.bgA : pal.bgB;
-        if (d > 0.62) c = shade(c, -0.18);
-        g.fillStyle = c;
-        g.fillRect(x, y, 1, 1);
-      }
-    }
-  }
-
-  function drawPlayer(p) {
-    const [c, g] = cv(WIN.w, WIN.h);
-    const L = p.look, T = p.team, id = p.pos.id;
-    const cx = 34, py = 44, bottom = WIN.h;
-    const big = id === 'OL' || id === 'DL';
-    const slim = id === 'WR' || id === 'CB' || id === 'K' || id === 'S';
-    const rx = big ? 28 : slim ? 21 : 24, ry = 9;
-    const jersey = T.primary, jD = shade(jersey, -0.35), jL = shade(jersey, 0.3);
-    const [skin, skinD] = L.skin, skinDD = shade(skinD, -0.25);
-    const hel = T.helmet, hD = shade(hel, -0.35), hL = shade(hel, 0.45);
-    const t2 = rx - 5;
-
-    // body
-    E(g, cx, py, rx + 1, ry + 1, OUT);
-    R(g, cx - t2 - 1, py, t2 * 2 + 3, bottom - py, OUT);
-    R(g, cx - t2, py, t2 * 2 + 1, bottom - py, jersey);
-    R(g, cx + t2 - 4, py, 5, bottom - py, jD);
-    E(g, cx, py, rx, ry, jD);
-    E(g, cx - 2, py - 1, rx - 2, ry - 1, jersey);
-    R(g, cx - rx + 6, py - ry + 2, 7, 1, jL);
-    R(g, cx - rx + 4, py - ry + 3, 3, 1, jL);
-    R(g, cx - rx + 3, py - 2, 2, 6, T.secondary);
-    R(g, cx + rx - 4, py - 2, 2, 6, T.secondary);
-    // neck + collar
-    R(g, cx - 6, 30, 13, 10, OUT);
-    R(g, cx - 5, 30, 11, 9, skin);
-    R(g, cx + 2, 30, 3, 9, skinD);
-    R(g, cx - 6, 38, 13, 1, OUT);
-    R(g, cx - 6, 39, 13, 2, T.secondary);
-    R(g, cx - 6, 41, 13, 1, OUT);
-    // number
-    const num = String(p.number);
-    textC(g, num, cx + 1, 44, OUT, 2);
-    textC(g, num, cx, 43, T.secondary, 2);
-
-    // helmet
-    E(g, cx, 21, 16, 15, OUT);
-    E(g, cx, 21, 15, 14, hD);
-    E(g, cx - 1, 20, 13, 12, hel);
-    E(g, cx - 7, 12, 3, 2, hL);
-    P(g, cx - 11, 16, hL); P(g, cx - 12, 18, hL);
-    R(g, cx - 1, 8, 3, 11, T.secondary === hel ? jersey : T.secondary);
-    R(g, cx + 1, 8, 1, 11, shade(T.secondary === hel ? jersey : T.secondary, -0.3));
-    E(g, cx - 12, 23, 2, 2, OUT); P(g, cx - 12, 23, hL);
-    E(g, cx + 12, 23, 2, 2, OUT); P(g, cx + 12, 23, hL);
-    // face
-    R(g, cx - 9, 19, 19, 16, OUT);
-    R(g, cx - 8, 20, 17, 14, skin);
-    R(g, cx + 5, 20, 4, 14, skinD);
-    R(g, cx - 8, 20, 17, 1, skinDD);
-    // brows + eyes
-    if (L.angry) {
-      R(g, cx - 6, 22, 2, 1, OUT); P(g, cx - 4, 23, OUT);
-      R(g, cx + 5, 22, 2, 1, OUT); P(g, cx + 4, 23, OUT);
-    } else {
-      R(g, cx - 6, 22, 3, 1, skinDD); R(g, cx + 4, 22, 3, 1, skinDD);
-    }
-    R(g, cx - 5, 24, 2, 2, OUT); P(g, cx - 5, 24, '#ffffff');
-    R(g, cx + 4, 24, 2, 2, OUT); P(g, cx + 4, 24, '#ffffff');
-    if (L.eyeBlack) { R(g, cx - 6, 27, 3, 1, '#111111'); R(g, cx + 4, 27, 3, 1, '#111111'); }
-    P(g, cx, 26, skinD); R(g, cx, 27, 2, 1, skinDD);
-    R(g, cx - 2, 30, 5, 1, skinDD);
-    if (L.visor) {
-      R(g, cx - 8, 21, 17, 6, L.visor[0]);
-      R(g, cx - 6, 22, 4, 1, L.visor[1]); P(g, cx - 2, 22, L.visor[1]); P(g, cx + 4, 23, L.visor[1]);
-    }
-    // facemask
-    const m = L.mask, mD = shade(m, -0.45);
-    R(g, cx - 8, 28, 17, 1, skinDD); R(g, cx - 8, 32, 17, 1, skinDD);
-    R(g, cx - 10, 27, 21, 1, m); R(g, cx - 10, 31, 21, 1, m);
-    R(g, cx - 10, 22, 1, 11, m); R(g, cx + 10, 22, 1, 11, m);
-    R(g, cx - 10, 33, 21, 1, mD);
-    R(g, cx, 27, 1, 6, m);
-    if (L.maskStyle >= 1) { R(g, cx - 5, 27, 1, 6, m); R(g, cx + 5, 27, 1, 6, m); }
-    if (L.maskStyle === 2) R(g, cx - 10, 24, 21, 1, m);
-    R(g, cx - 3, 34, 7, 2, OUT); R(g, cx - 2, 34, 5, 1, '#f2f2f2');
-
-    // ball
-    if (id === 'QB') {
-      football(g, 55, 30, 7, 4);
-      R(g, 49, 32, 7, 5, OUT); R(g, 50, 32, 5, 4, skin); R(g, 50, 35, 5, 1, skinD);
-    } else if (id === 'RB' || id === 'WR' || id === 'TE') {
-      football(g, 51, 47, 7, 4);
-      R(g, 44, 46, 6, 6, OUT); R(g, 45, 47, 4, 4, skin); R(g, 45, 50, 4, 1, skinD);
-    } else if (id === 'K') {
-      football(g, 54, 46, 6, 4);
-    }
-    return c;
-  }
-
   function textBox(g, p) {
     R(g, 8, 85, 80, 39, OUT);
     R(g, 9, 86, 78, 37, PARCH);
@@ -290,21 +184,24 @@ const PixelArt = (() => {
     R(g, WIN.x - 2, WIN.y - 2, WIN.w + 4, WIN.h + 4, pal.mid);
     R(g, WIN.x - 2, WIN.y - 2, WIN.w + 4, 1, pal.hi);
     R(g, WIN.x - 2, WIN.y + WIN.h + 1, WIN.w + 4, 1, pal.lo);
-    sunburst(g, pal);
-    const player = drawPlayer(p);
-    g.drawImage(player, WIN.x, WIN.y);
     banner(g, pal, p.last);
     textBox(g, p);
     corners(g, pal);
 
-    // foil mask: frame + background rays, not the player or the text box
-    const [mc, mg] = cv(W, H);
-    R(mg, 0, 0, W, H, '#fff');
-    mg.clearRect(9, 86, 78, 37);
-    mg.globalCompositeOperation = 'destination-out';
-    mg.drawImage(player, WIN.x, WIN.y);
+    // compose at 2x: frame pixels doubled, scene painted at native 2x resolution
+    const scene = Scenes.render(p, pal);
+    const [c2, g2] = cv(W * 2, H * 2);
+    g2.drawImage(c, 0, 0, W * 2, H * 2);
+    for (const layer of [scene.bg, scene.fig, scene.fx]) g2.drawImage(layer, WIN.x * 2, WIN.y * 2);
 
-    const art = { front: up(c), mask: up(mc) };
+    // foil mask: frame + background, not the player or the text box
+    const [mc, mg] = cv(W * 2, H * 2);
+    R(mg, 0, 0, W * 2, H * 2, '#fff');
+    mg.clearRect(18, 172, 156, 74);
+    mg.globalCompositeOperation = 'destination-out';
+    mg.drawImage(scene.fig, WIN.x * 2, WIN.y * 2);
+
+    const art = { front: up(c2, 2), mask: up(mc, 2), scene: scene.scene, bg: scene.bgType };
     cache.set(p.seed, art);
     return art;
   }
@@ -378,5 +275,5 @@ const PixelArt = (() => {
     return up(c);
   }
 
-  return { cardArt, backArt, packArt, grassTile };
+  return { cardArt, backArt, packArt, grassTile, text, PAL };
 })();
