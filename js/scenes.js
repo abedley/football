@@ -209,10 +209,53 @@ const Scenes = (() => {
     const c = lerp(neck, hip, 0.17);
     const ang = Math.atan2(hip[1] - neck[1], hip[0] - neck[0]) + Math.PI / 2;
     ell(g, c[0], c[1], 12, 7.6, radial(g, c[0], c[1], 12, k.jersey), ang);
-    const n = lerp(neck, hip, 0.46);
-    const w = k.number.length * 8 - 2;
-    PixelArt.text(g, k.number, Math.round(n[0] - w / 2) + 1, Math.round(n[1] - 4) + 1, shade(k.second, -0.6), 2, 2);
-    PixelArt.text(g, k.number, Math.round(n[0] - w / 2), Math.round(n[1] - 4), k.second, 2, 2);
+  }
+
+  // Number printed on the jersey: outlined, shaded like the fabric, rotated with the body,
+  // squashed for side views, and masked to the jersey so it never spills off it.
+  function numberStamp(k, sc) {
+    const t = k.number, w = t.length * 4 * sc - sc + 2, h = 5 * sc + 2;
+    const [c, x] = cv(w, h);
+    const edge = shade(k.second, -0.6);
+    for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) PixelArt.text(x, t, 1 + dx, 1 + dy, edge, sc, sc);
+    PixelArt.text(x, t, 1, 1, k.second, sc, sc);
+    x.globalCompositeOperation = 'source-atop';
+    const gr = x.createLinearGradient(0, 0, w, h);
+    gr.addColorStop(0, 'rgba(255,255,255,0.22)'); gr.addColorStop(0.45, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.4)');
+    x.fillStyle = gr; x.fillRect(0, 0, w, h);
+    return c;
+  }
+  function jerseyNumber(g, k, cx, cy, angle, scaleX, sc, mask) {
+    const [lc, lx] = cv();
+    lx.setTransform(g.getTransform());
+    const st = numberStamp(k, sc);
+    lx.save();
+    lx.translate(cx, cy); lx.rotate(angle); lx.scale(scaleX, 1);
+    lx.drawImage(st, -st.width / 2, -st.height / 2);
+    lx.restore();
+    const [mc, mx] = cv();
+    mx.setTransform(g.getTransform());
+    mx.fillStyle = '#fff';
+    mask(mx);
+    lx.setTransform(1, 0, 0, 1, 0, 0);
+    lx.globalCompositeOperation = 'destination-in';
+    lx.drawImage(mc, 0, 0);
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(lc, 0, 0); g.restore();
+  }
+  function fillCapsule(g, a, b, r1, r2) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    g.beginPath();
+    g.moveTo(a[0] + nx * r1, a[1] + ny * r1); g.lineTo(b[0] + nx * r2, b[1] + ny * r2);
+    g.lineTo(b[0] - nx * r2, b[1] - ny * r2); g.lineTo(a[0] - nx * r1, a[1] - ny * r1);
+    g.closePath(); g.fill();
+    g.beginPath(); g.arc(a[0], a[1], r1, 0, TAU); g.fill();
+    g.beginPath(); g.arc(b[0], b[1], r2, 0, TAU); g.fill();
+  }
+  function torsoNumber(g, neck, hip, k) {
+    const sx = hip[0] - neck[0], sy = hip[1] - neck[1];
+    const c = lerp(neck, hip, 0.42);
+    jerseyNumber(g, k, c[0], c[1], Math.atan2(-sx, sy), 0.75, 2,
+      (m) => fillCapsule(m, lerp(neck, hip, 0.08), lerp(neck, hip, 0.72), 8.4, 6.6));
   }
 
   function helmet(g, c, tilt, k, dir) {
@@ -318,6 +361,7 @@ const Scenes = (() => {
     torso(g, J.neck, J.hip, k);
     leg(g, J.hip, J.nKn, J.nFt, k, false, dir);
     pads(g, J.neck, J.hip, k);
+    torsoNumber(g, J.neck, J.hip, k);
     helmet(g, J.head, P.tilt * dir, k, dir);
     if (P.ball) { const b = m(P.ball); ball(g, b[0], b[1], ang(P.ball[2]), 6.5); }
     arm(g, J.nSh, J.nEl, J.nHd, k, false);
@@ -344,7 +388,7 @@ const Scenes = (() => {
     ng.addColorStop(0, k.skin); ng.addColorStop(1, shade(k.skinD, -0.3));
     ell(g, 73, 82, 13, 12, ng);
     g.strokeStyle = shade(k.second, -0.1); g.lineWidth = 4; g.lineJoin = 'round';
-    g.beginPath(); g.moveTo(58, 86); g.lineTo(72, 97); g.lineTo(88, 86); g.stroke();
+    g.beginPath(); g.moveTo(62, 85); g.lineTo(72, 92); g.lineTo(84, 85); g.stroke();
     // helmet shell + jaw
     const sh = radial(g, 64, 44, 31, k.helmet, -0.45, -0.55);
     ell(g, 64, 44, 30, 30, sh);
@@ -403,10 +447,11 @@ const Scenes = (() => {
     bars(k.mask, 0);
     ell(g, 84, 78, 6, 3.2, '#f2f2f2');
     g.restore();
-    const cx = dir > 0 ? 70 : VW - 70;
-    const w = k.number.length * 12 - 3;
-    PixelArt.text(g, k.number, Math.round(cx - w / 2) + 1, 92, shade(k.second, -0.6), 3, 3);
-    PixelArt.text(g, k.number, Math.round(cx - w / 2), 91, k.second, 3, 3);
+    const cx = dir > 0 ? 73 : VW - 73, ex = dir > 0 ? 66 : VW - 66;
+    jerseyNumber(g, k, cx, 100, -0.06 * dir, 1, 2, (m) => {
+      m.beginPath(); m.ellipse(ex, 100, 58, 23, 0, 0, TAU); m.fill();
+      m.fillRect(18, 100, 100, 8);
+    });
   }
 
   // ---------- backgrounds ----------
