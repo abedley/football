@@ -746,5 +746,201 @@ const Scenes = (() => {
     return { bg: bc, fig: fc, scene: 'candid', bgType: 'sideline' };
   }
 
-  return { render, renderVintage, W: VW, H: VH, VTW, VTH };
+  // ---------- graffiti card: sticker cut-out over gold paint-marker doodles ----------
+  const GW = 172, GH = 198;
+  const GOLD = '#e3b53c', GOLD_D = '#9c6f12', GOLD_H = '#fff1a8', INK = '#141414';
+
+  // single-stroke marker letters traced from the 3x5 bitmap font, with hand jitter
+  function markerText(items, str, ox, oy, cell, rot, R, w, step) {
+    const c = Math.cos(rot), s = Math.sin(rot);
+    [...str].forEach((ch, n) => {
+      const gl = PixelArt.FONT[ch];
+      if (!gl) return;
+      const on = (i, j) => i >= 0 && i < 3 && j >= 0 && j < 5 && gl[j * 3 + i] === '1';
+      const pts = {};
+      const P = (i, j) => {
+        const key = i + ',' + j;
+        if (!pts[key]) {
+          const lx = (i - 1) * cell + (R() - 0.5) * cell * 0.22 + n * step;
+          const ly = (j - 2) * cell + (R() - 0.5) * cell * 0.22;
+          pts[key] = [ox + lx * c - ly * s, oy + lx * s + ly * c];
+        }
+        return pts[key];
+      };
+      const segs = [];
+      for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) {
+        if (!on(i, j)) continue;
+        if (on(i + 1, j)) segs.push([P(i, j), P(i + 1, j)]);
+        if (on(i, j + 1)) segs.push([P(i, j), P(i, j + 1)]);
+        if (on(i + 1, j + 1) && !on(i + 1, j) && !on(i, j + 1)) segs.push([P(i, j), P(i + 1, j + 1)]);
+        if (on(i - 1, j + 1) && !on(i - 1, j) && !on(i, j + 1)) segs.push([P(i, j), P(i - 1, j + 1)]);
+        let alone = true;
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if ((di || dj) && on(i + di, j + dj)) alone = false;
+        if (alone) { const p = P(i, j); segs.push([p, [p[0] + 0.01, p[1]]]); }
+      }
+      items.push({ w, draw: (g) => { g.beginPath(); for (const [a, b] of segs) { g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); } } });
+    });
+  }
+  const pathItem = (w, fn) => ({ w, draw: (g) => { g.beginPath(); fn(g); } });
+  function xMark(x, y, r, w) {
+    return pathItem(w, (g) => { g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); });
+  }
+  function arrow(x0, y0, x1, y1, bend, w) {
+    const cx = (x0 + x1) / 2 - (y1 - y0) * bend, cy = (y0 + y1) / 2 + (x1 - x0) * bend;
+    const a = Math.atan2(y1 - cy, x1 - cx), h = 7;
+    return pathItem(w, (g) => {
+      g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1);
+      g.moveTo(x1 - h * Math.cos(a - 0.55), y1 - h * Math.sin(a - 0.55)); g.lineTo(x1, y1);
+      g.lineTo(x1 - h * Math.cos(a + 0.55), y1 - h * Math.sin(a + 0.55));
+    });
+  }
+  function paintGold(g, items, dots) {
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [dx, dy, col, wm] of [[1.5, 1.5, GOLD_D, 1], [0, 0, GOLD, 1], [-0.8, -0.8, GOLD_H, 0.34]]) {
+      for (const it of items) {
+        g.save(); g.translate(dx, dy); g.strokeStyle = col; g.lineWidth = it.w * wm; it.draw(g); g.stroke(); g.restore();
+      }
+      for (const [x, y, r] of dots) ell(g, x + dx, y + dy, wm < 1 ? r * 0.35 : r, wm < 1 ? r * 0.35 : r, col);
+    }
+  }
+  function paintInk(g, items) {
+    g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = INK;
+    for (const it of items) { g.lineWidth = it.w; it.draw(g); g.stroke(); }
+  }
+
+  // white sticker border + thin light-blue edge around the figure
+  function sticker(c, r = 3) {
+    const w = c.width, h = c.height;
+    const src = c.getContext('2d').getImageData(0, 0, w, h).data;
+    const [o, og] = cv(w, h);
+    const img = og.createImageData(w, h), d = img.data;
+    const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) * 4 + 3] > 0;
+    const near = (x, y, rad) => {
+      for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+        if (dx * dx + dy * dy <= rad * rad + 1 && solid(x + dx, y + dy)) return true;
+      }
+      return false;
+    };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (solid(x, y)) continue;
+      if (near(x, y, r)) { d[i] = 246; d[i + 1] = 246; d[i + 2] = 240; d[i + 3] = 255; }
+      else if (near(x, y, r + 1)) { d[i] = 150; d[i + 1] = 206; d[i + 2] = 236; d[i + 3] = 255; }
+    }
+    og.putImageData(img, 0, 0);
+    og.drawImage(c, 0, 0);
+    return o;
+  }
+  function bbox(c) {
+    const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (d[(y * w + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  }
+
+  function nickname(p) {
+    const L = p.last.toUpperCase(), F = p.first.toUpperCase();
+    if (L.length <= 5) return L;
+    if (F.length <= 5) return F;
+    return L.slice(0, 4) + 'Y';
+  }
+
+  function renderGraffiti(p) {
+    const R = rng((p.look.grain ^ 0x2f6b40aa) >>> 0);
+    const k = makeKit(p);
+    const dir = R() < 0.5 ? -1 : 1;
+    const back = (x) => (dir > 0 ? x : GW - x);       // side behind the player
+    const front = (x) => (dir > 0 ? GW - x : x);
+
+    // cut-out action figure
+    let scene = pickScene(p);
+    if (scene === 'portrait') scene = POS_SCENES[p.pos.id][0];
+    const [tc, tg] = cv(224, 200);
+    tg.translate(10, 22); tg.scale(1.5, 1.5);
+    figure(tg, POSES[scene], k, dir);
+    quantize(tc, figPalette(k), 12, 110);
+    finishFigure(tc, '#fff6dc', -dir, 0.55);
+    const st = sticker(tc, 3);
+    const bb = bbox(st);
+
+    // panel background: team colour with a little paper grain
+    const [ac, ag] = cv(GW, GH);
+    ag.fillStyle = k.jersey; ag.fillRect(0, 0, GW, GH);
+    for (let i = 0; i < 700; i++) {
+      ag.fillStyle = R() < 0.5 ? rgba(shade(k.jersey, -0.25), 0.6) : rgba(shade(k.jersey, 0.18), 0.6);
+      ag.fillRect(Math.floor(R() * GW), Math.floor(R() * GH), 1, 1);
+    }
+
+    // doodles
+    const gold = [], ink = [], dots = [];
+    const nick = nickname(p);
+    const step = Math.min(36, 176 / nick.length);
+    [...nick].forEach((ch, i) => {
+      markerText(gold, ch, back(20 + (i % 2) * 14 + (R() - 0.5) * 6), 22 + i * step + (R() - 0.5) * 4, 7.5, (R() - 0.5) * 0.36, R, 4.6, 0);
+    });
+    const city = p.team.name.split(' ')[0].slice(0, 3).toUpperCase();
+    [...city].forEach((ch, i) => {
+      markerText(gold, ch, front(30 + i * 19), 22 + i * 9 + (R() - 0.5) * 4, 6, -0.15 + (R() - 0.5) * 0.3, R, 4.2, 0);
+    });
+    for (let i = 0; i < 3; i++) {
+      const x0 = 50 + R() * 80, y0 = 50 + R() * 90, a = R() * Math.PI * 2, L = 22 + R() * 18;
+      (i < 2 ? gold : ink).push(arrow(x0, y0, x0 + Math.cos(a) * L, y0 + Math.sin(a) * L, (R() - 0.5) * 0.6, i < 2 ? 3.4 : 2.4));
+    }
+    for (let i = 0; i < 6; i++) {
+      const x = 48 + R() * 118, y = 8 + R() * 150;
+      (i < 4 ? ink : gold).push(xMark(x, y, 4 + R() * 3, i < 4 ? 2.4 : 3.2));
+    }
+    for (let i = 0; i < 11; i++) dots.push([8 + R() * (GW - 16), 8 + R() * (GH - 30), 2 + R() * 3]);
+    for (let i = 0; i < 2; i++) {
+      const x = 50 + R() * 110, y = 20 + R() * 130, r = 5 + R() * 4;
+      gold.push(pathItem(2.6, (g) => g.arc(x, y, r, 0, TAU)));
+    }
+    // X-eyed smiley + crown on the open side
+    const sx = front(32), sy = 150;
+    gold.push(pathItem(4, (g) => g.arc(sx, sy, 19, 0, TAU)));
+    gold.push(xMark(sx - 7, sy - 5, 3.2, 3));
+    gold.push(xMark(sx + 7, sy - 5, 3.2, 3));
+    gold.push(pathItem(3.4, (g) => g.arc(sx, sy + 2, 10, 0.25, Math.PI - 0.25)));
+    const cx0 = front(40), cy0 = 92;
+    gold.push(pathItem(3.4, (g) => {
+      g.moveTo(cx0 - 14, cy0 + 8); g.lineTo(cx0 - 14, cy0 - 6); g.lineTo(cx0 - 6, cy0 + 1); g.lineTo(cx0, cy0 - 10);
+      g.lineTo(cx0 + 6, cy0 + 1); g.lineTo(cx0 + 14, cy0 - 6); g.lineTo(cx0 + 14, cy0 + 8); g.closePath();
+    }));
+
+    const [gc, gg] = cv(GW, GH);
+    paintGold(gg, gold, dots);
+    quantize(gc, [GOLD_D, shade(GOLD, -0.2), GOLD, shade(GOLD, 0.3), GOLD_H], 0, 110);
+    const [ic, ig] = cv(GW, GH);
+    paintInk(ig, ink);
+    quantize(ic, [INK], 0, 110);
+
+    ag.drawImage(gc, 0, 0);
+    ag.drawImage(ic, 0, 0);
+    // place the sticker: centred, standing on the bottom of the panel
+    const px = Math.round((GW - bb.w) / 2 - bb.x), py = Math.round(GH - 6 - (bb.y + bb.h));
+    const shadowC = (() => { const [c2, g2] = cv(st.width, st.height); g2.drawImage(st, 0, 0); g2.globalCompositeOperation = 'source-in'; g2.fillStyle = 'rgba(0,0,0,0.35)'; g2.fillRect(0, 0, st.width, st.height); return c2; })();
+    ag.drawImage(shadowC, px + 3, py + 3);
+    ag.drawImage(st, px, py);
+    // a couple of ink marks scribbled over the top
+    const [oc, og] = cv(GW, GH);
+    paintInk(og, [xMark(back(70) , 60 + R() * 40, 4, 2.4), arrow(front(64), 120, front(80), 104, 0.3, 2.2)]);
+    quantize(oc, [INK], 0, 110);
+    ag.drawImage(oc, 0, 0);
+
+    // headshot: helmet-off face from the vintage candid, cropped tight
+    const [hc, hg] = cv(54, 62);
+    const hb = hg.createRadialGradient(27, 24, 4, 27, 30, 44);
+    hb.addColorStop(0, shade(k.jersey, 0.35)); hb.addColorStop(1, shade(k.jersey, -0.35));
+    hg.fillStyle = hb; hg.fillRect(0, 0, 54, 62);
+    hg.save(); hg.translate(-12, -3.8); hg.scale(0.45, 0.45);
+    candid(hg, k, 1, p.look);
+    hg.restore();
+    quantize(hc, [...figPalette(k), ...ramp(p.look.hairColor || '#1a120c'), ...ramp('#ece3d6')], 8, null);
+
+    return { art: ac, gold: gc, head: hc, scene };
+  }
+
+  return { render, renderVintage, renderGraffiti, GW, GH, W: VW, H: VH, VTW, VTH };
 })();

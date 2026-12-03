@@ -187,8 +187,8 @@ const PixelArt = (() => {
     return c;
   }
 
-  function wordmark(o, word, x, y, fill) {
-    const sx = tw(word, 3) <= 70 ? 3 : 2, sy = 3;
+  function wordmark(o, word, x, y, fill, maxS = 3, maxW = 70) {
+    const sx = tw(word, maxS) <= maxW ? maxS : maxS - 1, sy = maxS;
     const w = tw(word, sx), h = 5 * sy;
     const [tc, tg] = cv(w, h);
     text(tg, word, 0, 0, fill, sx, sy);
@@ -282,11 +282,61 @@ const PixelArt = (() => {
     return { front: up(c2, 2), mask: up(mc, 2), scene: sc.scene, bg: sc.bgType };
   }
 
+  // ---------- graffiti variant: sticker cut-out over gold marker doodles ----------
+  function graffitiArt(p) {
+    const T = p.team;
+    const PX = 5, PY = 5;
+    const [c, g] = cv(W, H);
+    R(g, 0, 0, W, H, '#f7f5ef');
+    R(g, 0, 0, W, 1, '#d8d2c0'); R(g, 0, H - 1, W, 1, '#d8d2c0'); R(g, 0, 0, 1, H, '#d8d2c0'); R(g, W - 1, 0, 1, H, '#d8d2c0');
+    const ink = lumOf(T.primary) > 0.6 ? OUT : T.primary;
+    const full = T.name.toUpperCase();
+    text(g, tw(full) <= 58 ? full : full.split(' ')[0], 35, 104, ink);
+    R(g, 34, 110, 58, 12, shade(T.primary, -0.15));
+    R(g, 34, 123, 50, 7, shade(T.primary, -0.5));
+    let name = `${p.first} ${p.last}`.toUpperCase();
+    if (tw(name) > 46) name = `${p.first[0]}. ${p.last}`.toUpperCase();
+    if (tw(name) > 46) name = p.last.toUpperCase();
+    text(g, name, 36, 124, '#ffffff');
+    for (const [x, y] of [[3, 128], [92, 128]]) { P(g, x, y, '#c9c3b0'); P(g, x - 1, y, '#c9c3b0'); P(g, x + 1, y, '#c9c3b0'); P(g, x, y - 1, '#c9c3b0'); P(g, x, y + 1, '#c9c3b0'); }
+
+    const [oc, o] = cv(W, H);
+    const sec = T.secondary, secL = lumOf(sec);
+    const nick = T.name.split(' ').pop().toUpperCase();
+    const wsx = tw(nick, 2) <= 44 ? 2 : 1;
+    text(o, nick, 37, 112, OUT, wsx, 2);
+    text(o, nick, 36, 111, secL > 0.3 && secL < 0.95 ? sec : '#f08a24', wsx, 2);
+    // position diamond
+    const dx = 88, dy = 124;
+    for (const [rad, col] of [[7, OUT], [6, '#2b59c3']]) {
+      for (let yy = -rad; yy <= rad; yy++) { const hw = rad - Math.abs(yy); R(o, dx - hw, dy + yy, hw * 2 + 1, 1, col); }
+    }
+    textC(o, p.pos.id, dx + 0.5, dy - 2, '#ffffff');
+    // headshot frame + brand mark
+    R(o, 4, 90, 31, 35, OUT); R(o, 5, 91, 29, 33, '#f7f5ef');
+    R(o, 7, 7, 14, 9, OUT); R(o, 8, 8, 12, 7, '#ffffff'); text(o, 'PG', 10, 9, OUT);
+
+    const sc = Scenes.renderGraffiti(p);
+    const [c2, g2] = cv(W * 2, H * 2);
+    g2.drawImage(c, 0, 0, W * 2, H * 2);
+    g2.drawImage(sc.art, PX * 2, PY * 2);
+    g2.drawImage(oc, 0, 0, W * 2, H * 2);
+    g2.drawImage(sc.head, 12, 184);
+
+    // foil only catches the gold marker ink
+    const [mc, mg] = cv(W * 2, H * 2);
+    mg.drawImage(sc.gold, PX * 2, PY * 2);
+    mg.globalCompositeOperation = 'source-in';
+    R(mg, 0, 0, W * 2, H * 2, '#fff');
+    return { front: up(c2, 2), mask: up(mc, 2), scene: sc.scene, bg: 'graffiti' };
+  }
+
   const cache = new Map();
   function cardArt(p) {
     if (cache.has(p.seed)) return cache.get(p.seed);
     const pal = PAL[p.rarity];
     if (p.look.vintage) { const v = vintageArt(p, pal); cache.set(p.seed, v); return v; }
+    if (p.look.graffiti) { const v = graffitiArt(p); cache.set(p.seed, v); return v; }
     const [c, g] = cv(W, H);
     frame(g, pal, seeded(p.look.grain));
     // portrait window
@@ -385,5 +435,5 @@ const PixelArt = (() => {
     return up(c);
   }
 
-  return { cardArt, backArt, packArt, grassTile, text, PAL };
+  return { cardArt, backArt, packArt, grassTile, text, PAL, FONT };
 })();

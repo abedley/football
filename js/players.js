@@ -135,6 +135,7 @@ const Players = (() => {
         vintage: r() < 0.15,
         hair: pick(r, ['buzz', 'short', 'curls', 'locs', 'braids']),
         hairColor: pick(r, ['#1a120c', '#2b1a10', '#3d2616', '#6b4528', '#b8904f', '#7a3418']),
+        graffiti: r() < 0.14,
       },
     };
   }
