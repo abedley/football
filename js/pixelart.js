@@ -173,10 +173,120 @@ const PixelArt = (() => {
     });
   }
 
+
+  // ---------- vintage variant: early-90s trading card layout ----------
+  const DOTS = { Common: '#3a7fd0', Rare: '#1ea3a0', Epic: '#e0a320', Legendary: '#e04a3a' };
+  const VW_ = { x: 7, y: 9, w: 82, h: 104 };
+  const lumOf = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; };
+
+  function silhouette(src, col) {
+    const [c, g] = cv(src.width, src.height);
+    g.drawImage(src, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    R(g, 0, 0, c.width, c.height, col);
+    return c;
+  }
+
+  function wordmark(o, word, x, y, fill) {
+    const sx = tw(word, 3) <= 70 ? 3 : 2, sy = 3;
+    const w = tw(word, sx), h = 5 * sy;
+    const [tc, tg] = cv(w, h);
+    text(tg, word, 0, 0, fill, sx, sy);
+    tg.globalCompositeOperation = 'source-atop';
+    R(tg, 0, 0, w, Math.floor(h * 0.4), shade(fill, 0.4));
+    R(tg, 0, h - 3, w, 3, shade(fill, -0.25));
+    const [sc, sg] = cv(w + 8, h);
+    for (let yy = 0; yy < h; yy++) sg.drawImage(tc, 0, yy, w, 1, Math.floor((h - 1 - yy) / 2), yy, w, 1);
+    const dark = silhouette(sc, OUT);
+    o.drawImage(dark, x + 2, y + 2);
+    for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) o.drawImage(dark, x + dx, y + dy);
+    o.drawImage(sc, x, y);
+  }
+
+  function cup(o) {
+    const gold = '#f2c032', hi = '#fff09a', lo = '#b97f16';
+    // outline pass then fill pass
+    for (const pass of [0, 1]) {
+      const g1 = pass ? gold : OUT, e = pass ? 0 : 1;
+      for (let y = 96; y <= 105; y++) {
+        const hw = Math.round(10 - (y - 96) * 0.65);
+        R(o, 15 - hw - e, y - (y === 96 ? e : 0), hw * 2 + 1 + e * 2, 1 + (y === 105 ? e : 0), g1);
+      }
+      R(o, 13 - e, 106, 5 + e * 2, 3 + e, g1);
+      R(o, 9 - e, 109, 13 + e * 2, 3 + e, g1);
+    }
+    R(o, 6, 96, 19, 1, hi); R(o, 8, 98, 3, 5, hi); R(o, 20, 97, 2, 7, lo);
+    P(o, 4, 98, OUT); P(o, 4, 99, gold); P(o, 4, 100, OUT); P(o, 26, 98, OUT); P(o, 26, 99, gold); P(o, 26, 100, OUT);
+    R(o, 1, 113, 32, 10, OUT);
+    R(o, 2, 114, 30, 8, '#1d2b52');
+    text(o, 'ALL-PRO', 3, 116, gold);
+  }
+
+  function vintageArt(p, pal) {
+    const T = p.team;
+    const [c, g] = cv(W, H);
+    R(g, 0, 0, W, H, '#f4f1e6');
+    const dot = DOTS[p.rarity];
+    for (let y = 1; y < H - 1; y += 3) {
+      for (let x = 1 + ((y / 3) & 1) * 2; x < W - 1; x += 4) {
+        const d = Math.max((1 - x / W) * 0.55 + (y / H) * 0.55, (x / W) * 0.5 + (1 - y / H) * 0.5);
+        if (d > 0.8) R(g, x, y, 2, 2, dot);
+        else if (d > 0.64) R(g, x, y, 2, 1, dot);
+        else if (d > 0.46) P(g, x, y, dot);
+      }
+    }
+    R(g, 0, 0, W, 1, '#cfc8b4'); R(g, 0, H - 1, W, 1, '#cfc8b4'); R(g, 0, 0, 1, H, '#cfc8b4'); R(g, W - 1, 0, 1, H, '#cfc8b4');
+    const V = VW_;
+    R(g, V.x - 3, V.y - 3, V.w + 6, V.h + 6, OUT);
+    R(g, V.x - 2, V.y - 2, V.w + 4, V.h + 4, T.primary);
+    R(g, V.x + V.w, V.y, 2, V.h + 2, '#f2d23a');
+    R(g, V.x, V.y + V.h, V.w + 2, 2, '#f2d23a');
+
+    // overlay elements that sit on top of the photo
+    const [oc, o] = cv(W, H);
+    const sec = T.secondary, secL = lumOf(sec);
+    const markFill = secL > 0.3 && secL < 0.92 ? sec : '#f08a24';
+    wordmark(o, T.name.split(' ').pop().toUpperCase(), 3, 1, markFill);
+    R(o, 79, 2, 14, 9, OUT); R(o, 80, 3, 12, 7, T.primary); text(o, 'PG', 82, 4, '#ffffff');
+
+    const plate = secL > 0.3 && secL < 0.92 ? sec : '#f08a24';
+    for (const pass of [0, 1]) {
+      for (let y = 109; y <= 121; y++) {
+        const s = Math.floor((121 - y) / 3);
+        const l = 34 + s, r = 93 + s;
+        if (!pass) R(o, l - 1, y - (y === 109 ? 1 : 0), r - l + 2, y === 121 || y === 109 ? 2 : 1, OUT);
+        else R(o, l, y, r - l - 1, 1, y === 109 ? shade(plate, 0.35) : y === 121 ? shade(plate, -0.3) : plate);
+      }
+    }
+    let name = `${p.first} ${p.last}`.toUpperCase();
+    if (tw(name) > 54) name = `${p.first[0]}. ${p.last}`.toUpperCase();
+    if (tw(name) > 54) name = p.last.toUpperCase();
+    const nc = lumOf(plate) > 0.55 ? OUT : '#ffffff';
+    textC(o, name, 64, 111, nc, 1, 2);
+    const tag = `${p.pos.id} ${p.overall}`;
+    const tW = tw(tag) + 4;
+    R(o, 92 - tW, 100, tW + 2, 8, OUT); R(o, 93 - tW, 101, tW, 6, '#ffffff');
+    text(o, tag, 95 - tW, 102, OUT);
+    if (p.rarityRank >= 2) cup(o);
+
+    const sc = Scenes.renderVintage(p);
+    const [c2, g2] = cv(W * 2, H * 2);
+    g2.drawImage(c, 0, 0, W * 2, H * 2);
+    g2.drawImage(sc.bg, V.x * 2, V.y * 2);
+    g2.drawImage(sc.fig, V.x * 2, V.y * 2);
+    g2.drawImage(oc, 0, 0, W * 2, H * 2);
+
+    const [mc, mg] = cv(W * 2, H * 2);
+    R(mg, 0, 0, W * 2, H * 2, '#fff');
+    mg.clearRect(V.x * 2, V.y * 2, V.w * 2, V.h * 2);
+    return { front: up(c2, 2), mask: up(mc, 2), scene: sc.scene, bg: sc.bgType };
+  }
+
   const cache = new Map();
   function cardArt(p) {
     if (cache.has(p.seed)) return cache.get(p.seed);
     const pal = PAL[p.rarity];
+    if (p.look.vintage) { const v = vintageArt(p, pal); cache.set(p.seed, v); return v; }
     const [c, g] = cv(W, H);
     frame(g, pal, seeded(p.look.grain));
     // portrait window

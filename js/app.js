@@ -45,7 +45,7 @@
     const foil = el.querySelector('.foil');
     foil.style.webkitMaskImage = `url(${art.mask})`;
     foil.style.maskImage = `url(${art.mask})`;
-    el.style.setProperty('--foil', p.foil);
+    el.style.setProperty('--foil', p.look.vintage ? 0.1 : p.foil);
     if (p.glow) el.style.setProperty('--glowc', p.glow);
     Tilt.attach(el, { idle, max });
     return el;
@@ -107,7 +107,7 @@
       card.setAttribute('aria-label', 'Face-down card. Reveal.');
       const tag = document.createElement('div');
       tag.className = 'tag r-' + c.p.rarity.toLowerCase();
-      tag.textContent = `${c.p.rarity.toUpperCase()} ${c.p.overall}`;
+      tag.textContent = `${c.p.look.vintage ? 'VINTAGE · ' : ''}${c.p.rarity.toUpperCase()} ${c.p.overall}`;
       slot.append(card, tag);
       deck.appendChild(slot);
       c.slot = slot; c.card = card; c.tag = tag;
@@ -153,7 +153,8 @@
       `<div class="name">${p.first.toUpperCase()} ${p.last.toUpperCase()}</div>` +
       `<div>#${p.number} · ${p.pos.name.toUpperCase()}</div>` +
       `<div>${p.team.name.toUpperCase()}</div>` +
-      `<div class="rar">${p.rarity.toUpperCase()} · ${p.overall} OVR</div>`;
+      `<div class="rar">${p.look.vintage ? 'VINTAGE · ' : ''}${p.rarity.toUpperCase()} · ${p.overall} OVR</div>` +
+      `<div>${p.stats.map(([k, v]) => `${k} ${v}`).join(' · ')}</div>`;
     $('#btn-pick').hidden = !pick;
     const rel = $('#btn-release');
     rel.hidden = !entry;

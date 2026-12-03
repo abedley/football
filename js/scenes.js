@@ -64,7 +64,7 @@ const Scenes = (() => {
   }
 
   // rim light on edges facing the light, then a 1px outline tinted from the neighbour colour
-  function finishFigure(c, rimHex, lightX) {
+  function finishFigure(c, rimHex, lightX, strength = 1) {
     const g = c.getContext('2d');
     const img = g.getImageData(0, 0, c.width, c.height);
     const d = img.data, w = c.width, h = c.height;
@@ -77,7 +77,7 @@ const Scenes = (() => {
         if (src[i + 3]) {
           const up = !op(x, y - 1), side = !op(x + lightX, y);
           if (up || side) {
-            const a = up && side ? 0.7 : 0.5;
+            const a = (up && side ? 0.7 : 0.5) * strength;
             for (let k = 0; k < 3; k++) d[i + k] = src[i + k] * (1 - a) + rim[k] * a;
           }
         } else {
@@ -211,14 +211,14 @@ const Scenes = (() => {
     ell(g, c[0], c[1], 12, 7.6, radial(g, c[0], c[1], 12, k.jersey), ang);
   }
 
-  function helmet(g, c, tilt, k, dir) {
+  function helmet(g, c, tilt, k, dir, empty = false) {
     g.save();
     g.translate(c[0], c[1]);
     g.rotate(tilt);
     g.scale(dir, 1);
     // face behind the opening
     const fg = g.createLinearGradient(2, 0, 9, 6);
-    fg.addColorStop(0, k.skin); fg.addColorStop(1, k.skinD);
+    fg.addColorStop(0, empty ? '#2a2a2e' : k.skin); fg.addColorStop(1, empty ? '#0e0e10' : k.skinD);
     ell(g, 5.2, 3.4, 4.4, 4.8, fg);
     // shell
     g.fillStyle = radial(g, 0, -0.5, 9.2, k.helmet);
@@ -229,9 +229,9 @@ const Scenes = (() => {
     ell(g, -2.6, 1.2, 0.8, 0.8, shade(k.helmet, 0.5));
     ell(g, -4.6, -5, 2, 1.2, 'rgba(255,255,255,0.55)', -0.5);
     // eyes / visor
-    ell(g, 6.8, 1.6, 0.9, 0.9, '#20140e');
-    if (k.eyeBlack) { g.fillStyle = '#0d0d0d'; g.fillRect(5.6, 2.8, 2.6, 0.9); }
-    if (k.visor) {
+    if (!empty) ell(g, 6.8, 1.6, 0.9, 0.9, '#20140e');
+    if (k.eyeBlack && !empty) { g.fillStyle = '#0d0d0d'; g.fillRect(5.6, 2.8, 2.6, 0.9); }
+    if (k.visor && !empty) {
       const vg = g.createLinearGradient(4, 0, 9, 3);
       vg.addColorStop(0, k.visor[0]); vg.addColorStop(1, k.visor[1]);
       g.fillStyle = vg; g.fillRect(3.6, -0.4, 6, 3.2);
@@ -572,5 +572,179 @@ const Scenes = (() => {
     return { bg: bc, fig: fc, fx: xc, scene, bgType };
   }
 
-  return { render, W: VW, H: VH };
+
+  // ---------- vintage card: candid sideline photo, early-90s print look ----------
+  const VTW = 164, VTH = 208;
+
+  // washed-out print: lower saturation, warm cast, lifted blacks
+  const gradeRgb = (r, g, b) => {
+    const l = 0.3 * r + 0.59 * g + 0.11 * b;
+    r = l + (r - l) * 0.78; g = l + (g - l) * 0.78; b = l + (b - l) * 0.78;
+    return [r * 0.88 + 30, g * 0.88 + 24, b * 0.86 + 16];
+  };
+  const gradeHex = (hex) => rgbHex(gradeRgb(...hexRgb(hex)));
+  function printGrade(c) {
+    const g = c.getContext('2d');
+    const img = g.getImageData(0, 0, c.width, c.height), d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const [r, gg, b] = gradeRgb(d[i], d[i + 1], d[i + 2]);
+      d[i] = r; d[i + 1] = gg; d[i + 2] = b;
+    }
+    g.putImageData(img, 0, 0);
+  }
+
+  function hairCap(g, hair, style) {
+    g.save();
+    g.beginPath(); g.ellipse(86, 92, 26.5, 32.5, 0, 0, TAU); g.clip();
+    const hg = g.createRadialGradient(98, 62, 2, 84, 76, 34);
+    hg.addColorStop(0, shade(hair, style === 'buzz' ? 0.3 : 0.4)); hg.addColorStop(0.5, hair); hg.addColorStop(1, shade(hair, -0.5));
+    g.fillStyle = hg;
+    g.beginPath();
+    g.moveTo(56, 100); g.lineTo(58, 76);
+    g.quadraticCurveTo(70, 62, 92, 66);
+    g.quadraticCurveTo(106, 68, 112, 80);
+    g.lineTo(112, 50); g.lineTo(56, 50); g.closePath();
+    g.globalAlpha = style === 'buzz' ? 0.78 : 1;
+    g.fill();
+    g.globalAlpha = 1;
+    ell(g, 64, 88, 6, 11, hg); // sideburn / temple
+    if (style === 'braids') {
+      for (let i = 0; i < 6; i++) {
+        g.strokeStyle = shade(hair, -0.55); g.lineWidth = 1.2;
+        g.beginPath(); g.moveTo(108 - i * 3, 68 + i * 1.5); g.quadraticCurveTo(84 - i * 2, 56 + i * 4, 60, 76 + i * 3); g.stroke();
+      }
+    }
+    g.restore();
+    if (style === 'short' || style === 'locs') ell(g, 84, 63, 25, 8, radial(g, 84, 63, 25, hair, 0.4, -0.8));
+    if (style === 'curls') {
+      for (let a = 190; a <= 350; a += 13) {
+        const t = (a * Math.PI) / 180, x = 85 + 26 * Math.cos(t), y = 88 + 31 * Math.sin(t);
+        ell(g, x, y, 5.5, 5.5, radial(g, x, y, 5.5, hair, 0.3, -0.5));
+      }
+    }
+  }
+
+  function candid(g, k, dir, L) {
+    const W = VTW, H = VTH;
+    g.save();
+    if (dir < 0) { g.translate(W, 0); g.scale(-1, 1); }
+    g.translate(82, 208); g.scale(1.16, 1.16); g.translate(-82, -218);
+    const hair = L.hairColor || '#1a120c', style = L.hair || 'short';
+    // locs hang behind the head
+    if (style === 'locs') {
+      for (let i = 0; i < 8; i++) {
+        limb(g, [60 + i * 3.5, 70 + (i % 2) * 2], [50 + i * 4, 128 + (i % 3) * 7], 3.2, 2.6, shade(hair, (i % 2) * 0.12));
+      }
+    }
+    // shoulder pads + jersey (light from the front-right)
+    g.fillStyle = radial(g, 82, 178, 74, k.jersey, 0.35, -0.6);
+    g.beginPath(); g.ellipse(82, 178, 76, 36, 0, 0, TAU); g.fill();
+    g.fillRect(6, 178, 152, 70);
+    g.strokeStyle = k.second; g.lineWidth = 6;
+    g.beginPath(); g.ellipse(82, 178, 68, 29, 0, Math.PI * 1.04, Math.PI * 1.17); g.stroke();
+    g.beginPath(); g.ellipse(82, 178, 68, 29, 0, Math.PI * 1.83, Math.PI * 1.96); g.stroke();
+    // neck, jaw shadow, collar
+    const ng = g.createLinearGradient(104, 120, 66, 150);
+    ng.addColorStop(0, k.skin); ng.addColorStop(1, shade(k.skinD, -0.35));
+    ell(g, 86, 136, 18, 24, ng);
+    ell(g, 90, 124, 17, 6, rgba(shade(k.skinD, -0.6), 0.45));
+    g.strokeStyle = k.second; g.lineWidth = 7; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(64, 148); g.lineTo(87, 166); g.lineTo(110, 148); g.stroke();
+    // ear on the far side
+    ell(g, 61, 96, 5.5, 9, k.skinD);
+    ell(g, 62, 97, 2.4, 5, shade(k.skinD, -0.35));
+    // head
+    const fg = g.createLinearGradient(110, 74, 60, 118);
+    fg.addColorStop(0, shade(k.skin, 0.16)); fg.addColorStop(0.5, k.skin); fg.addColorStop(1, shade(k.skinD, -0.2));
+    ell(g, 86, 92, 25, 31, fg);
+    ell(g, 90, 108, 19, 16, fg);
+    ell(g, 70, 104, 7, 13, rgba(shade(k.skinD, -0.3), 0.45));
+    hairCap(g, hair, style);
+    // brows
+    const brow = shade(hair, -0.2);
+    line(g, [72, 83.5], [83, 82], 2.6, brow);
+    line(g, [93, 82], [105, 83], 2.6, brow);
+    // eyes, glancing off to the side
+    for (const [ex, ey, rx] of [[78, 90, 3.6], [99, 89, 4.3]]) {
+      ell(g, ex, ey, rx, 2.3, '#ece3d6');
+      ell(g, ex + 1.3, ey, 2.1, 2.1, '#2a180e');
+      ell(g, ex + 1.8, ey - 0.7, 0.7, 0.7, '#ffffff');
+      line(g, [ex - rx - 0.5, ey - 1.6], [ex + rx + 0.5, ey - 2], 1.4, shade(k.skinD, -0.6));
+    }
+    if (k.eyeBlack) { g.fillStyle = '#111111'; g.fillRect(73, 95, 9, 2.6); g.fillRect(95, 94, 10, 2.6); }
+    // nose
+    line(g, [93, 88], [97, 101], 1.8, rgba(shade(k.skinD, -0.2), 0.7));
+    ell(g, 97, 103, 4, 3, shade(k.skin, 0.12));
+    ell(g, 95, 105, 1.6, 1, shade(k.skinD, -0.55));
+    ell(g, 97, 107.5, 4, 1, rgba(shade(k.skinD, -0.4), 0.6));
+    // mouth
+    line(g, [86, 114], [101, 113.5], 1.8, shade(k.skinD, -0.5));
+    ell(g, 94, 117, 6, 2, shade(k.skin, -0.12));
+    ell(g, 95, 116.6, 2.5, 0.7, shade(k.skin, 0.2));
+    // far forearm + glove, behind the helmet
+    limb(g, [14, 236], [62, 180], 11, 9, k.arm);
+    ell(g, 64, 178, 8, 7, radial(g, 64, 178, 8, k.glove));
+    // helmet held at the chest by the facemask
+    g.save(); g.translate(74, 178); g.scale(3, 3);
+    helmet(g, [0, 0], -0.2, k, 1, true);
+    g.restore();
+    // near forearm, wristband, glove gripping the mask
+    limb(g, [156, 236], [110, 186], 12, 10, k.arm);
+    limb(g, [124, 193], [114, 188], 10.8, 10.4, shade(k.jersey, -0.1));
+    ell(g, 104, 182, 9, 8, radial(g, 104, 182, 9, k.glove));
+    for (let i = 0; i < 3; i++) line(g, [98, 176 + i * 4], [108, 178 + i * 4], 1, shade(k.glove, -0.35));
+    g.restore();
+  }
+
+  function bgSideline(g, k, R) {
+    const W = VTW, H = VTH;
+    const [sc, sg] = cv(41, 34);
+    sg.fillStyle = '#5c6372'; sg.fillRect(0, 0, 41, 34);
+    const shirts = [k.jersey, k.second, '#f2f2f2', '#c0392b', '#3a6fd8', '#e8c84a', '#2b2b2b', '#8a5a3c'];
+    const skins = ['#f2c9a0', '#c68a5a', '#8a5532', '#e0ac7e'];
+    for (let y = 1; y < 34; y += 3) {
+      for (let x = (y % 2); x < 41; x += 2) {
+        if (R() < 0.15) continue;
+        sg.fillStyle = skins[Math.floor(R() * skins.length)]; sg.fillRect(x, y, 1, 1);
+        sg.fillStyle = shirts[Math.floor(R() * shirts.length)]; sg.fillRect(x, y + 1, 1, 2);
+      }
+    }
+    g.imageSmoothingEnabled = true;
+    g.drawImage(sc, 0, 0, W, 132);
+    const haze = g.createLinearGradient(0, 0, 0, 132);
+    haze.addColorStop(0, 'rgba(255,255,255,0.18)'); haze.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = haze; g.fillRect(0, 0, W, 132);
+    // padded sideline wall
+    const wg = g.createLinearGradient(0, 122, 0, 156);
+    wg.addColorStop(0, shade(k.jersey, 0.3)); wg.addColorStop(0.2, k.jersey); wg.addColorStop(1, shade(k.jersey, -0.45));
+    g.fillStyle = wg; g.fillRect(0, 122, W, 34);
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    for (let x = 18; x < W; x += 34) g.fillRect(x, 124, 2, 32);
+    // turf
+    const tg = g.createLinearGradient(0, 156, 0, H);
+    tg.addColorStop(0, '#5e9a4e'); tg.addColorStop(1, '#2f6a30');
+    g.fillStyle = tg; g.fillRect(0, 156, W, H - 156);
+    g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(0, 170, W, 3);
+    return [...shirts, ...skins, '#5c6372', k.jersey, '#5e9a4e', '#2f6a30', '#ffffff'];
+  }
+
+  function renderVintage(p) {
+    const R = rng((p.look.grain ^ 0x51ed270b) >>> 0);
+    const dir = p.look.flip ? -1 : 1;
+    const k = makeKit(p);
+    const [fc, fg] = cv(VTW, VTH);
+    candid(fg, k, dir, p.look);
+    printGrade(fc);
+    const fpal = [...figPalette(k), ...ramp(p.look.hairColor || '#1a120c'), ...ramp('#ece3d6')].map(gradeHex);
+    quantize(fc, fpal, 10, 110);
+    finishFigure(fc, gradeHex('#fff1d2'), dir, 0.45);
+    const [bc, bg] = cv(VTW, VTH);
+    const keys = bgSideline(bg, k, R);
+    printGrade(bc);
+    quantize(bc, [...new Set(keys)].flatMap((c) => ramp(c)).map(gradeHex), 18, null);
+    return { bg: bc, fig: fc, scene: 'candid', bgType: 'sideline' };
+  }
+
+  return { render, renderVintage, W: VW, H: VH, VTW, VTH };
 })();
