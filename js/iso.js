@@ -2,14 +2,24 @@
 // Tap a player to select, tap the field to walk them there, drag to pan.
 const Iso = (() => {
   const FW = 34, FH = 40, AX = 17, AY = 38;            // atlas frame size + foot anchor
-  const FR = { fIdle: 0, fWalk: [1, 2, 3, 4], bIdle: 5, bWalk: [6, 7, 8, 9] }; // front = facing down-left, back = up-left
+  // atlas rows: S, N, E, SW, NW walk cycles (frame 0 doubles as idle); other directions are mirrors
+  const DIRS = [
+    { row: 2, n: 8, flip: false }, // 0 E
+    { row: 3, n: 6, flip: true },  // 1 SE (mirrored SW)
+    { row: 0, n: 8, flip: false }, // 2 S
+    { row: 3, n: 6, flip: false }, // 3 SW
+    { row: 2, n: 8, flip: true },  // 4 W (mirrored E)
+    { row: 4, n: 8, flip: false }, // 5 NW
+    { row: 1, n: 8, flip: false }, // 6 N
+    { row: 4, n: 8, flip: true },  // 7 NE (mirrored NW)
+  ];
+  const STRIDE = 2.6;                                  // yards per full walk cycle (two steps)
   const TW = 16, TH = 8;                               // tile = 1 yard
   const FX = 53.3, FY = 120, PAD = 6;                  // field width (across) x length, sideline pad
   const OX = (FY + PAD) * (TW / 2) + PAD * (TW / 2);   // world x of tile (−PAD, …) origin shift
   const OY = 24;
   const WW = Math.ceil((FX + FY + PAD * 4) * (TW / 2)), WH = Math.ceil((FX + FY + PAD * 4) * (TH / 2)) + OY * 2;
   const SPEED = 5;                                     // yards / second (jog)
-  const STEP = 0.42;                                   // yards travelled per animation frame
 
   const hx = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const lum = (c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
@@ -38,22 +48,23 @@ const Iso = (() => {
     if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
     return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx];
   }
-  // recolour the blue kit to the team's primary, the tan skin to the player's tone
+  // recolour the blue kit to the team's primary, the yellow helmet to the team's helmet, the tan skin to the player's tone
   const tintCache = new Map();
   function tinted(p) {
-    const key = p.team.primary + p.look.skin[0];
+    const key = p.team.primary + p.team.helmet + p.look.skin[0];
     if (tintCache.has(key)) return tintCache.get(key);
     const [c, g] = cv(atlas.width, atlas.height);
     g.drawImage(atlas, 0, 0);
     const im = g.getImageData(0, 0, c.width, c.height), d = im.data;
-    const kit = hx(p.team.primary), skin = hx(p.look.skin[0]);
-    const KIT_BASE = 118, SKIN_BASE = 160;
+    const kit = hx(p.team.primary), skin = hx(p.look.skin[0]), helm = hx(p.team.helmet);
+    const KIT_BASE = 68, SKIN_BASE = 154, HELM_BASE = 195;
     for (let i = 0; i < d.length; i += 4) {
       if (!d[i + 3]) continue;
       const [h, s, v] = hsv(d[i], d[i + 1], d[i + 2]);
       const L = lum([d[i], d[i + 1], d[i + 2]]);
       let t = null, base = 0;
       if (s > 0.35 && h > 195 && h < 260) { t = kit; base = KIT_BASE; }
+      else if (s > 0.72 && h >= 36 && h < 66 && v > 90) { t = helm; base = HELM_BASE; }
       else if (s > 0.2 && h >= 12 && h < 45 && v > 70) { t = skin; base = SKIN_BASE; }
       if (!t) continue;
       const f = L / base;
@@ -136,7 +147,7 @@ const Iso = (() => {
       let [tx, ty] = slots[(n - 1) % slots.length];
       if (n > slots.length) { tx += (n - slots.length) * 2.2; ty -= 2; }
       const defense = p.pos.side === 'D';
-      return { p, tx, ty, gx: tx, gy: ty, back: defense, flip: !defense, walk: 0, moving: false, i };
+      return { p, tx, ty, gx: tx, gy: ty, dir: defense ? 7 : 3, walk: 0, moving: false, i };
     });
     selected = players[0] || null;
     if (selected) centerOn(selected);
@@ -171,9 +182,9 @@ const Iso = (() => {
       if (dist > 0.05) {
         const m = Math.min(dist, SPEED * dt);
         pl.tx += (dx / dist) * m; pl.ty += (dy / dist) * m;
-        const sdx = dx - dy, sdy = dx + dy;           // screen-space direction
-        pl.back = sdy < 0; pl.flip = sdx > 0;
-        pl.walk += m / STEP; pl.moving = true;
+        const sdx = (dx - dy) * (TW / 2), sdy = (dx + dy) * (TH / 2);   // screen-space direction
+        pl.dir = ((Math.round(Math.atan2(sdy, sdx) / (Math.PI / 4)) % 8) + 8) % 8;
+        pl.walk += m / STRIDE; pl.moving = true;
       } else { pl.tx = pl.gx; pl.ty = pl.gy; pl.moving = false; }
     }
     draw();
@@ -197,14 +208,12 @@ const Iso = (() => {
         ctx.fillRect(x - 9, y - 3, 19, 1); ctx.fillRect(x - 9, y + 3, 19, 1);
         ctx.fillRect(x - 11, y - 2, 2, 5); ctx.fillRect(x + 10, y - 2, 2, 5);
       }
-      const set = pl.back ? FR.bWalk : FR.fWalk;
-      const fi = Math.floor(pl.walk) % set.length;
-      const f = pl.moving ? set[fi] : (pl.back ? FR.bIdle : FR.fIdle);
-      const bob = pl.moving && fi % 2 === 1 ? 1 : 0;   // body rises on the passing frames
+      const D = DIRS[pl.dir];
+      const fi = pl.moving ? Math.floor((pl.walk % 1) * D.n) : 0;
       const img = tinted(pl.p);
       ctx.save();
-      if (pl.flip) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
-      ctx.drawImage(img, f * FW, 0, FW, FH, x - AX, y - AY - bob, FW, FH);
+      if (D.flip) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
+      ctx.drawImage(img, fi * FW, D.row * FH, FW, FH, x - AX, y - AY, FW, FH);
       ctx.restore();
       if (pl === selected) {
         const label = `${pl.p.pos.id} ${pl.p.last}`.toUpperCase();
