@@ -8,7 +8,8 @@ const Iso = (() => {
   const OX = (FY + PAD) * (TW / 2) + PAD * (TW / 2);   // world x of tile (−PAD, …) origin shift
   const OY = 24;
   const WW = Math.ceil((FX + FY + PAD * 4) * (TW / 2)), WH = Math.ceil((FX + FY + PAD * 4) * (TH / 2)) + OY * 2;
-  const SPEED = 7;                                     // yards / second
+  const SPEED = 5;                                     // yards / second (jog)
+  const STEP = 0.42;                                   // yards travelled per animation frame
 
   const hx = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const lum = (c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
@@ -172,7 +173,7 @@ const Iso = (() => {
         pl.tx += (dx / dist) * m; pl.ty += (dy / dist) * m;
         const sdx = dx - dy, sdy = dx + dy;           // screen-space direction
         pl.back = sdy < 0; pl.flip = sdx > 0;
-        pl.walk += dt * 9; pl.moving = true;
+        pl.walk += m / STEP; pl.moving = true;
       } else { pl.tx = pl.gx; pl.ty = pl.gy; pl.moving = false; }
     }
     draw();
@@ -197,11 +198,13 @@ const Iso = (() => {
         ctx.fillRect(x - 11, y - 2, 2, 5); ctx.fillRect(x + 10, y - 2, 2, 5);
       }
       const set = pl.back ? FR.bWalk : FR.fWalk;
-      const f = pl.moving ? set[Math.floor(pl.walk) % set.length] : (pl.back ? FR.bIdle : FR.fIdle);
+      const fi = Math.floor(pl.walk) % set.length;
+      const f = pl.moving ? set[fi] : (pl.back ? FR.bIdle : FR.fIdle);
+      const bob = pl.moving && fi % 2 === 1 ? 1 : 0;   // body rises on the passing frames
       const img = tinted(pl.p);
       ctx.save();
       if (pl.flip) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
-      ctx.drawImage(img, f * FW, 0, FW, FH, x - AX, y - AY, FW, FH);
+      ctx.drawImage(img, f * FW, 0, FW, FH, x - AX, y - AY - bob, FW, FH);
       ctx.restore();
       if (pl === selected) {
         const label = `${pl.p.pos.id} ${pl.p.last}`.toUpperCase();
