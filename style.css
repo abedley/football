@@ -48,6 +48,20 @@ button, select { font-family: var(--font); }
   text-shadow: 2px 2px 0 var(--ink);
 }
 
+.nav { display: flex; gap: 8px; }
+
+.field {
+  width: 100%;
+  height: min(68vh, 560px);
+  image-rendering: pixelated;
+  border: 4px solid var(--ink);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+  background: #102016;
+  touch-action: none;
+  cursor: pointer;
+}
+.field-hud { font-size: 10px; line-height: 1.8; text-align: center; color: var(--gold); min-height: 3.6em; margin: 0; }
+
 main {
   max-width: 940px;
   margin: 0 auto;

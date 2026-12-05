@@ -17,6 +17,7 @@
   document.body.style.backgroundImage = `url(${PixelArt.grassTile()})`;
 
   function show(id) {
+    if (id !== 'screen-field' && window.Iso) Iso.stop();
     document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
     window.scrollTo(0, 0);
   }
@@ -234,9 +235,15 @@
 
   function goHome() { buildPack(); updateCounts(); show('screen-home'); }
   function goCollection() { renderCollection(); show('screen-collection'); }
+  function goField() {
+    show('screen-field');
+    const list = state.collection.map((e) => Players.generate(e.seed)).sort((x, y) => y.overall - x.overall);
+    Iso.start(list, $('#field'), $('#field-hud'));
+  }
 
   $('#nav-home').addEventListener('click', goHome);
   $('#nav-col').addEventListener('click', goCollection);
+  $('#nav-field').addEventListener('click', goField);
   $('#btn-again').addEventListener('click', goHome);
   $('#btn-to-col').addEventListener('click', goCollection);
 

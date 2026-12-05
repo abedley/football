@@ -13,7 +13,10 @@
 <body>
   <header class="topbar">
     <button id="nav-home" class="logo" type="button">PIXEL GRIDIRON</button>
-    <button id="nav-col" class="btn small" type="button">ROSTER <span id="col-count">0</span></button>
+    <nav class="nav">
+      <button id="nav-field" class="btn small alt" type="button">FIELD</button>
+      <button id="nav-col" class="btn small" type="button">ROSTER <span id="col-count">0</span></button>
+    </nav>
   </header>
 
   <main>
@@ -53,6 +56,12 @@
       <div id="col-grid" class="col-grid"></div>
       <p id="col-empty" class="sub">No players yet.<br><br>Open a pack!</p>
     </section>
+    <section id="screen-field" class="screen">
+      <h2 class="caption">Practice field</h2>
+      <canvas id="field" class="field" aria-label="Isometric practice field with your players"></canvas>
+      <p id="field-hud" class="field-hud"></p>
+      <p class="sub">TAP A PLAYER, THEN TAP THE FIELD TO MOVE.<br>DRAG TO LOOK AROUND.</p>
+    </section>
   </main>
 
   <div id="inspect" class="modal" hidden>
@@ -71,6 +80,7 @@
   <script src="js/scenes.js"></script>
   <script src="js/pixelart.js"></script>
   <script src="js/card3d.js"></script>
+  <script src="js/iso.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
